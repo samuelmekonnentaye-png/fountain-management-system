@@ -1963,8 +1963,18 @@ function previewImage(url) {
     applyZoom();
     document.getElementById('modal-img').src = url;
     document.getElementById('image-modal').style.display = 'flex';
+    // Ctrl+P / አትም ሲደረግ ይህ ሰነድ ብቻ እንዲታተም (የ index.html የህትመት ደንብ በዚህ ክፍል ይጠቀማል)
+    document.body.classList.add('doc-view-open');
 }
-function closeModal() { document.getElementById('image-modal').style.display = 'none'; }
+function closeModal() {
+    document.getElementById('image-modal').style.display = 'none';
+    document.body.classList.remove('doc-view-open');
+}
+function printOpenDocument() {
+    const img = document.getElementById('modal-img');
+    if (!img || !img.src) return;
+    window.print();
+}
 function toggleProfileMenu() { 
     let menu = document.getElementById("profileMenu");
     let notifDropdown = document.getElementById('notif-dropdown');
@@ -3664,15 +3674,15 @@ function buildFleetFinanceWorkbook(data, logo) {
     // 2) by vehicle
     section('በተሽከርካሪ', 9);
     r = writeFleetXlTable(ws, kit, r,
-        ['ተ.ቁ', 'ተሽከርካሪ', 'የጉዞ ብዛት', 'የተጓዙት ኪ.ሜ', 'ነዳጅ (ብር)', 'የገዙት ነዳጅ (ሊትር)', 'የነዳጅ ግዢ (ብር)', 'የጥገና (ብር)', 'ጠቅላላ ወጪ (ብር)'],
+        ['ተ.ቁ', 'ተሽከርካሪ', 'የጉዞ ብዛት', 'የተጓዙት ኪ.ሜ', 'ግምታዊ ነዳጅ (ብር)', 'የገዙት ነዳጅ (ሊትር)', 'የነዳጅ ግዢ (ብር)', 'የጥገና (ብር)', 'ጠቅላላ ወጪ (ብር)'],
         m.vehicles.map((v, i) => [i + 1, v.label, v.trips, v.km, v.est, v.liters, v.fuelCost, v.maintCost, v.total]),
         [{}, { align: 'left' }, { fmt: INT }, { fmt: INT }, { fmt: MONEY, align: 'right' }, { fmt: MONEY, align: 'right' }, { fmt: MONEY, align: 'right' }, { fmt: MONEY, align: 'right' }, { fmt: MONEY, align: 'right' }],
         { labelCol: 2, label: 'ድምር', cols: [3, 4, 5, 6, 7, 8, 9] },
         { 9: (row, arr) => ({ formula: `G${row}+H${row}`, result: Math.round(((arr[6] || 0) + (arr[7] || 0)) * 100) / 100 }) });
 
     // 3) by department (from trips)
-    section('በዲፓርትመንት (ከጉዞ ምዝገባ፣ ነዳጅ)', 5);
-    r = writeFleetXlTable(ws, kit, r, ['ተ.ቁ', 'ዲፓርትመንት', 'የጉዞ ብዛት', 'የተጓዙት ኪ.ሜ', ' ነዳጅ (ብር)'],
+    section('በዲፓርትመንት (ከጉዞ ምዝገባ፣ ግምታዊ ነዳጅ)', 5);
+    r = writeFleetXlTable(ws, kit, r, ['ተ.ቁ', 'ዲፓርትመንት', 'የጉዞ ብዛት', 'የተጓዙት ኪ.ሜ', 'ግምታዊ ነዳጅ (ብር)'],
         m.depts.map((x, i) => [i + 1, x.name, x.trips, x.km, x.est]),
         [{}, { align: 'left' }, { fmt: INT }, { fmt: INT }, { fmt: MONEY, align: 'right' }],
         { labelCol: 2, label: 'ድምር', cols: [3, 4, 5] });
@@ -3788,19 +3798,22 @@ function enhanceEthDateInput(input) {
     const nativeSet = v => nativeDesc.set.call(input, v);
 
     const thisEthYear = isoToEthParts(dateToISO(new Date())).y;
+    // የ max ቀን (ካለ) በኢትዮጵያ ቀን አቆጣጠር
+    function limit() { return input.max ? isoToEthParts(input.max) : null; }
     function option(value, label) { const o = document.createElement('option'); o.value = value; o.textContent = label; return o; }
     function fillYears(selected) {
         ySel.innerHTML = '';
         ySel.appendChild(option('', 'ዓ.ም'));
-        let from = thisEthYear - 8, to = thisEthYear + 2;
+        const lim = limit();
+        let from = thisEthYear - 8, to = lim ? lim.y : thisEthYear + 2;
         if (selected && selected < from) from = selected;
         if (selected && selected > to) to = selected;
         for (let y = to; y >= from; y--) ySel.appendChild(option(String(y), String(y)));
     }
-    function fillMonths() {
+    function fillMonths(maxMonth) {
         mSel.innerHTML = '';
         mSel.appendChild(option('', 'ወር'));
-        ETH_MONTHS.forEach((name, i) => mSel.appendChild(option(String(i + 1), name)));
+        ETH_MONTHS.forEach((name, i) => { if (i + 1 <= (maxMonth || 13)) mSel.appendChild(option(String(i + 1), name)); });
     }
     function fillDays(count, selected) {
         dSel.innerHTML = '';
@@ -3827,9 +3840,20 @@ function enhanceEthDateInput(input) {
         nativeSet(y && m && d ? ethPartsToIso(y, m, d) : '');
         input.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    // ወደ ፊት ያሉ ወሮች እና ቀናት እንዳይመረጡ ያደርጋል (max ካለ)
     function adjustDays() {
-        const y = Number(ySel.value) || thisEthYear, m = Number(mSel.value) || 1;
-        fillDays(ethDaysInMonth(y, m), Number(dSel.value));
+        const lim = limit();
+        const y = Number(ySel.value), selM = Number(mSel.value), selD = Number(dSel.value);
+        const atLimitYear = !!(lim && y === lim.y);
+        if (lim) {
+            const maxM = atLimitYear ? lim.m : 13;
+            fillMonths(maxM);
+            mSel.value = (selM && selM <= maxM) ? String(selM) : '';
+        }
+        const yy = y || thisEthYear, mm = Number(mSel.value) || 1;
+        let count = ethDaysInMonth(yy, mm);
+        if (atLimitYear && Number(mSel.value) === lim.m) count = Math.min(count, lim.d);
+        fillDays(count, selD);
     }
     mSel.addEventListener('change', () => { adjustDays(); pushToInput(); });
     ySel.addEventListener('change', () => { adjustDays(); pushToInput(); });
@@ -3848,7 +3872,16 @@ function enhanceEthDateInput(input) {
     syncFromInput();
 }
 
+// ወደ ፊት ቀን መመዝገብ አይቻልም (ወደ ኋላ ይቻላል)። የዛሬን ቀን እንደ ከፍተኛ (max) ያደርጋል።
+// ለገደቡ የተመረጡት የመመዝገቢያ ቀኖች ብቻ ናቸው፤ የማብቂያ/የሚቀጥለው አገልግሎት/የሰነድ ማብቂያ ቀኖች ወደ ፊት ሊሆኑ ይችላሉ።
+const NO_FUTURE_DATE_IDS = ['pay-item-paydate', 'con-item-paydate', 'trip-date', 'maint-date', 'fuel-date', 'alw-date', 'alw-from', 'alw-to'];
+function applyNoFutureDates() {
+    const today = dateToISO(new Date());
+    NO_FUTURE_DATE_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.max = today; });
+}
+
 function initEthDatePickers() {
+    applyNoFutureDates();
     const sections = ['fleet-vehicles-sec', 'fleet-trips-sec', 'fleet-maintenance-sec', 'fleet-fuel-sec', 'fleet-report-sec', 'fleet-finance-sec', 'fleet-allowance-sec'];
     sections.forEach(id => {
         const sec = document.getElementById(id);

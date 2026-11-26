@@ -136,6 +136,34 @@
         @keyframes fadeOut {
             to { opacity: 0; transform: translateY(10px); }
         }
+
+        /* ጋለሪ ውስጥ የተከፈተ ሰነድ (image-modal) ሲታተም (Ctrl+P ወይም "አትም"): ያ ሰነድ ብቻ ይታተማል፤ ሌላው ገጽ ይደበቃል */
+        @media print {
+            body.doc-view-open { background: #fff !important; }
+            body.doc-view-open > *:not(#image-modal) { display: none !important; }
+            body.doc-view-open #image-modal {
+                display: block !important; position: static !important; inset: auto !important;
+                background: none !important; backdrop-filter: none !important; padding: 0 !important; margin: 0 !important;
+            }
+            body.doc-view-open #image-modal .modal-box {
+                display: block !important; position: static !important; width: 100% !important;
+                max-width: 100% !important; max-height: none !important; margin: 0 !important; padding: 0 !important;
+                background: none !important; border: none !important; box-shadow: none !important;
+                backdrop-filter: none !important; overflow: visible !important;
+            }
+            body.doc-view-open #image-modal .modal-header,
+            body.doc-view-open #image-modal .zoom-toolbar,
+            body.doc-view-open #image-modal .close-btn { display: none !important; }
+            body.doc-view-open #image-modal .img-container {
+                display: block !important; overflow: visible !important; max-height: none !important;
+                background: none !important; padding: 0 !important; border: none !important;
+            }
+            body.doc-view-open #modal-img {
+                display: block !important; margin: 0 auto !important; transform: none !important;
+                max-width: 100% !important; max-height: 98vh !important; width: auto !important; height: auto !important;
+                object-fit: contain; page-break-inside: avoid;
+            }
+        }
     </style>
 </head>
 <body>
@@ -296,7 +324,7 @@
                             <div class="chart-canvas-wrap" style="height:190px;"><canvas id="fd-status"></canvas></div>
                         </div>
                         <div class="chart-card">
-                            <h3><i class="fas fa-building"></i> በዲፓርትመንት (የተጠቀሙት ነዳጅ)</h3>
+                            <h3><i class="fas fa-building"></i> በዲፓርትመንት (ግምታዊ ነዳጅ)</h3>
                             <div class="chart-canvas-wrap" style="height:190px;"><canvas id="fd-dept"></canvas></div>
                         </div>
                         <div class="chart-card">
@@ -1212,7 +1240,7 @@
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>ተ.ቁ</th><th>ተሽከርካሪ</th><th>የጉዞ ብዛት</th><th>የተጓዙት ኪ.ሜ</th><th> ነዳጅ (ብር)</th>
+                                    <th>ተ.ቁ</th><th>ተሽከርካሪ</th><th>የጉዞ ብዛት</th><th>የተጓዙት ኪ.ሜ</th><th>ግምታዊ ነዳጅ (ብር)</th>
                                     <th>የገዙት ነዳጅ (ሊትር)</th><th>የነዳጅ ግዢ (ብር)</th><th>የጥገና (ብር)</th><th>ጠቅላላ ወጪ (ብር)</th>
                                 </tr>
                             </thead>
@@ -1223,7 +1251,7 @@
                     <h3 style="margin: 25px 0 15px;"><i class="fas fa-building"></i> በዲፓርትመንት (ከጉዞ ምዝገባ)</h3>
                     <div style="overflow-x: auto;">
                         <table class="data-table">
-                            <thead><tr><th>ተ.ቁ</th><th>ዲፓርትመንት</th><th>የጉዞ ብዛት</th><th>የተጓዙት ኪ.ሜ</th><th> ነዳጅ (ብር)</th></tr></thead>
+                            <thead><tr><th>ተ.ቁ</th><th>ዲፓርትመንት</th><th>የጉዞ ብዛት</th><th>የተጓዙት ኪ.ሜ</th><th>ግምታዊ ነዳጅ (ብር)</th></tr></thead>
                             <tbody id="ffin-dept-list"></tbody>
                         </table>
                     </div>
@@ -1369,7 +1397,7 @@
         <div class="modal-box" style="max-width: 90%; max-height: 90vh;">
             <div class="modal-header">
                 <h3><i class="fas fa-search-plus"></i> የሰነድ እይታ</h3>
-                <span class="close-btn" onclick="closeModal()">&times;</span>
+                <button type="button" onclick="printOpenDocument()" title="ይህን ሰነድ ብቻ አትም" style="margin-left:auto; margin-right:12px; padding:4px 12px; cursor:pointer;"><i class="fas fa-print"></i> አትም</button> <span class="close-btn" onclick="closeModal()">&times;</span>
             </div>
             <div class="img-container" style="overflow: auto; max-height: 70vh; display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.2); padding: 20px; border-radius: 8px;">
                 <img id="modal-img" src="" alt="Preview" style="max-width:100%; transition: transform 0.2s ease;">
