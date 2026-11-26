@@ -1030,9 +1030,20 @@ function pickRecordFields(body) {
 }
 
 // Shared validation for creating/updating a payment or contract record.
+// ወደ ፊት (ከዛሬ በኋላ) ያለ ቀን መመዝገብ አይቻልም። "ዛሬ" በኢትዮጵያ ሰዓት (UTC+3) ይሰላል።
+function todayEAT() {
+    return new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+function futureDateError(label, value) {
+    const v = String(value || '').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v > todayEAT()) return `${label} ወደ ፊት (ከዛሬ በኋላ) ሊሆን አይችልም`;
+    return null;
+}
+
 function validateRecordInput(body) {
     const amount = Number(body.amount);
     if (!body.name || body.name.trim() === '') return 'ስም/መግለጫ ባዶ መሆን የለበትም';
+    { const fe = futureDateError('የክፍያ/የውል ቀን', body.paymentDate); if (fe) return fe; }
     if (isNaN(amount) || amount <= 0) return 'መጠን (Amount) ትክክለኛ አዎንታዊ ቁጥር መሆን አለበት';
     if (!body.dueDate || isNaN(new Date(body.dueDate).getTime())) return 'የማብቂያ ቀን ትክክለኛ መሆን አለበት';
     if (body.startDate && !isNaN(new Date(body.startDate).getTime()) && new Date(body.dueDate) < new Date(body.startDate)) {
@@ -1813,6 +1824,7 @@ app.post('/api/fleet/trips', requireAuth, requireModule('fleet_trips'), requireP
         const departureKm = toNum(req.body.departureKm, NaN);
         const returnKm = toNum(req.body.returnKm, NaN);
         if (!department || !vehicleId || !tripDate) return res.status(400).json({ error: 'ዲፓርትመንት፣ ተሽከርካሪ እና ቀን ያስፈልጋሉ' });
+        { const fe = futureDateError('የጉዞ ቀን', tripDate); if (fe) return res.status(400).json({ error: fe }); }
         if (isNaN(departureKm) || isNaN(returnKm)) return res.status(400).json({ error: 'የወጣበት እና የተመለሰበት ኪሎሜትር ያስፈልጋል' });
         if (returnKm < departureKm) return res.status(400).json({ error: 'የተመለሰበት ኪሜ ከወጣበት ኪሜ ያንሳል' });
 
@@ -1864,6 +1876,7 @@ app.put('/api/fleet/trips/:id', requireAuth, requireModule('fleet_trips'), requi
         const departureKm = toNum(req.body.departureKm, NaN);
         const returnKm = toNum(req.body.returnKm, NaN);
         if (!department || !vehicleId || !tripDate) return res.status(400).json({ error: 'ዲፓርትመንት፣ ተሽከርካሪ እና ቀን ያስፈልጋሉ' });
+        { const fe = futureDateError('የጉዞ ቀን', tripDate); if (fe) return res.status(400).json({ error: fe }); }
         if (isNaN(departureKm) || isNaN(returnKm)) return res.status(400).json({ error: 'የወጣበት እና የተመለሰበት ኪሎሜትር ያስፈልጋል' });
         if (returnKm < departureKm) return res.status(400).json({ error: 'የተመለሰበት ኪሜ ከወጣበት ኪሜ ያንሳል' });
 
@@ -1936,6 +1949,7 @@ app.post('/api/fleet/maintenance', requireAuth, requireModule('fleet_maintenance
     try {
         const { vehicleId, date, maintenanceType, garage, description, nextServiceDate } = req.body;
         if (!vehicleId || !date) return res.status(400).json({ error: 'ተሽከርካሪ እና ቀን ያስፈልጋሉ' });
+        { const fe = futureDateError('ቀን', date); if (fe) return res.status(400).json({ error: fe }); }
         const cost = toNum(req.body.cost, NaN);
         if (isNaN(cost) || cost < 0) return res.status(400).json({ error: 'ትክክለኛ ወጪ ያስገቡ' });
 
@@ -1993,6 +2007,7 @@ app.put('/api/fleet/maintenance/:id', requireAuth, requireModule('fleet_maintena
 
         const { vehicleId, date, maintenanceType, garage, description, nextServiceDate } = req.body;
         if (!date) return res.status(400).json({ error: 'ቀን ያስፈልጋል' });
+        { const fe = futureDateError('ቀን', date); if (fe) return res.status(400).json({ error: fe }); }
         const cost = toNum(req.body.cost, NaN);
         if (isNaN(cost) || cost < 0) return res.status(400).json({ error: 'ትክክለኛ ወጪ ያስገቡ' });
         const vehicle = await Vehicle.findById(vehicleId || item.vehicleId);
@@ -2192,6 +2207,7 @@ function readAllowanceBody(body, userDoc) {
     const fromDate = isoDateOrNull(body.fromDate), toDate = isoDateOrNull(body.toDate);
     if (!fromDate || !toDate) return { error: 'የመስክ ስራው የሚፈጀውን ጊዜ (ከ - እስከ) ያስገቡ' };
     if (toDate < fromDate) return { error: '"እስከ" ቀን ከ"ከ" ቀን ያንሳል' };
+    { const fe = futureDateError('የአበል ጥያቄ ቀን', body.requestDate) || futureDateError('የ"ከ" ቀን', fromDate) || futureDateError('የ"እስከ" ቀን', toDate); if (fe) return { error: fe }; }
     const destination = String(body.destination || '').trim();
     if (!destination) return { error: 'የሚሄዱበትን ቦታ ያስገቡ' };
     const nums = {};
@@ -2468,6 +2484,7 @@ app.post('/api/fleet/fuel-logs', requireAuth, requireModule('fleet_fuel'), requi
     try {
         const { vehicleId, date, station } = req.body;
         if (!vehicleId || !date) return res.status(400).json({ error: 'ተሽከርካሪ እና ቀን ያስፈልጋሉ' });
+        { const fe = futureDateError('ቀን', date); if (fe) return res.status(400).json({ error: fe }); }
         const liters = toNum(req.body.liters, NaN);
         const cost = toNum(req.body.cost, NaN);
         if (isNaN(liters) || liters <= 0) return res.status(400).json({ error: 'ትክክለኛ የሊትር መጠን ያስገቡ' });
@@ -2511,6 +2528,7 @@ app.put('/api/fleet/fuel-logs/:id', requireAuth, requireModule('fleet_fuel'), re
         }
         const { vehicleId, date, station } = req.body;
         if (!vehicleId || !date) return res.status(400).json({ error: 'ተሽከርካሪ እና ቀን ያስፈልጋሉ' });
+        { const fe = futureDateError('ቀን', date); if (fe) return res.status(400).json({ error: fe }); }
         const liters = toNum(req.body.liters, NaN);
         const cost = toNum(req.body.cost, NaN);
         if (isNaN(liters) || liters <= 0) return res.status(400).json({ error: 'ትክክለኛ የሊትር መጠን ያስገቡ' });
