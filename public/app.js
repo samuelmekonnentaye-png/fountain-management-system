@@ -105,6 +105,7 @@ document.addEventListener("DOMContentLoaded", () => {
     fetchRecords();
     fetchApprovalNotifications();
     fetchFleetReminders();
+    loadPaymentNotice();
     setupDocumentModalZoom();
 
     // Keep nagging about open reminders every 5 minutes while the app stays
@@ -118,6 +119,136 @@ document.addEventListener("DOMContentLoaded", () => {
         fetchFleetReminders();
     }, 5 * 60 * 1000);
 });
+
+
+// ===== ወርሃዊ የክፍያ ማስታወሻ =====
+// ሎጎ ሲደርስ እዚህ የምስል አድራሻ ይጨመራል (ለምሳሌ 'images/cbe.png')፤ ባዶ ከሆነ ጽሑፍ ይታያል።
+const PAY_NOTICE_LOGOS = { cbe: '', telebirr: '' };
+let payNotice = null;
+
+async function loadPaymentNotice() {
+    try {
+        const res = await authFetch('/api/notice');
+        if (!res.ok) return;
+        payNotice = await res.json();
+        fillNoticeAdminForm();
+        if (payNotice && payNotice.enabled) showPaymentNotice(payNotice);
+    } catch (err) {
+        // ማስታወሻው ካልመጣ መደበኛ ስራው አይቋረጥም
+    }
+}
+
+function fillNoticeAdminForm() {
+    const f = document.getElementById('notice-form');
+    if (!f || !payNotice) return;
+    document.getElementById('notice-enabled').checked = !!payNotice.enabled;
+    document.getElementById('notice-amount').value = payNotice.amount;
+    document.getElementById('notice-words').value = payNotice.amountWords || '';
+    document.getElementById('notice-dueday').value = payNotice.dueDay;
+    document.getElementById('notice-telebirr').value = payNotice.telebirrNumber || '';
+    document.getElementById('notice-cbe').value = payNotice.cbeAccount || '';
+    document.getElementById('notice-receipt').value = payNotice.receiptPhone || '';
+}
+
+function readNoticeAdminForm() {
+    return {
+        enabled: document.getElementById('notice-enabled').checked,
+        amount: Number(document.getElementById('notice-amount').value),
+        amountWords: document.getElementById('notice-words').value.trim(),
+        dueDay: Number(document.getElementById('notice-dueday').value),
+        telebirrNumber: document.getElementById('notice-telebirr').value.trim(),
+        cbeAccount: document.getElementById('notice-cbe').value.trim(),
+        receiptPhone: document.getElementById('notice-receipt').value.trim()
+    };
+}
+
+async function saveNoticeSettings(event) {
+    event.preventDefault();
+    try {
+        const res = await authFetch('/api/notice', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(readNoticeAdminForm())
+        });
+        const data = await res.json();
+        if (!res.ok) { alert(data.error || 'ማስቀመጥ አልተቻለም'); return; }
+        payNotice = data.notice;
+        alert(payNotice.enabled ? 'ተቀምጧል፤ ማስታወሻው ለሁሉም ተጠቃሚዎች ይታያል።' : 'ተቀምጧል፤ ማስታወሻው ጠፍቷል።');
+    } catch (err) {
+        alert('ማስቀመጥ አልተቻለም');
+    }
+}
+
+function previewPaymentNotice() {
+    showPaymentNotice(readNoticeAdminForm());
+}
+
+// የዚህ ወር (በኢትዮጵያ አቆጣጠር) ስም እና የመጨረሻ የክፍያ ቀን — በየወሩ ራሱ ይሞላል
+function payNoticeMonthInfo(dueDay) {
+    const ep = isoToEthParts(dateToISO(new Date()));
+    const monthName = ETH_MONTHS[ep.m - 1];
+    const day = Math.max(1, Math.min(Number(dueDay) || 10, ethDaysInMonth(ep.y, ep.m)));
+    return { monthName, dueText: `${day} ${monthName} ${ep.y}` };
+}
+
+function payNoticeMethodLabel(key, text) {
+    const logo = PAY_NOTICE_LOGOS[key];
+    return logo ? `<img src="${fleetEsc(logo)}" alt="${fleetEsc(text)}">` : `<span>${fleetEsc(text)}</span>`;
+}
+
+function showPaymentNotice(n) {
+    const overlay = document.getElementById('pay-notice');
+    const body = document.getElementById('pay-notice-body');
+    if (!overlay || !body || !n) return;
+    const info = payNoticeMonthInfo(n.dueDay);
+    const amountText = Number(n.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const words = n.amountWords ? ` (${fleetEsc(n.amountWords)})` : '';
+    body.innerHTML = `
+        <h3 id="pay-notice-title"><i class="fas fa-bell"></i> የወርሃዊ አገልግሎት ክፍያ ማስታወሻ</h3>
+        <p style="margin:0 0 8px;">ውድ ተጠቃሚዎች፣ የ${fleetEsc(info.monthName)} ወር የሲስተም አገልግሎት ክፍያ ጊዜ ደርሷል።
+        ክፍያውን <strong>${amountText} ብር${words}</strong> እስከ <strong>${fleetEsc(info.dueText)}</strong> ድረስ እንዲፈጽሙ በትህትና እንጠይቃለን።</p>
+        <div><strong>የክፍያ መንገድ፦</strong></div>
+        <div class="pay-notice-methods">
+            <button type="button" class="pay-notice-method" data-method="cbe" onclick="togglePayMethod('cbe')">${payNoticeMethodLabel('cbe', 'CBE')}</button>
+            <button type="button" class="pay-notice-method" data-method="telebirr" onclick="togglePayMethod('telebirr')">${payNoticeMethodLabel('telebirr', 'ቴሌብር')}</button>
+        </div>
+        <div class="pay-notice-detail" id="pay-detail-cbe"><span>CBE፦ <strong id="pay-val-cbe">${fleetEsc(n.cbeAccount || '')}</strong></span><button type="button" class="pay-notice-copy" onclick="copyPayValue('pay-val-cbe', this)">ቅዳ</button></div>
+        <div class="pay-notice-detail" id="pay-detail-telebirr"><span>ቴሌብር፦ <strong id="pay-val-telebirr">${fleetEsc(n.telebirrNumber || '')}</strong></span><button type="button" class="pay-notice-copy" onclick="copyPayValue('pay-val-telebirr', this)">ቅዳ</button></div>
+        <p class="pay-notice-foot">ከከፈሉ በኋላ ደረሰኙን ወደ <strong>${fleetEsc(n.receiptPhone || '')}</strong> ይላኩ። ለትብብርዎ እናመሰግናለን።</p>
+    `;
+    overlay.style.display = 'flex';
+}
+
+function togglePayMethod(key) {
+    ['cbe', 'telebirr'].forEach(k => {
+        const detail = document.getElementById('pay-detail-' + k);
+        const btn = document.querySelector(`.pay-notice-method[data-method="${k}"]`);
+        const on = (k === key) && !(detail && detail.classList.contains('show'));
+        if (detail) detail.classList.toggle('show', on);
+        if (btn) btn.classList.toggle('active', on);
+    });
+}
+
+function copyPayValue(valueId, btn) {
+    const el = document.getElementById(valueId);
+    if (!el) return;
+    const text = el.textContent.trim();
+    const done = () => { const old = btn.textContent; btn.textContent = 'ተቀድቷል ✓'; setTimeout(() => { btn.textContent = old; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {});
+    } else {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        ta.remove();
+    }
+}
+
+function closePaymentNotice() {
+    const overlay = document.getElementById('pay-notice');
+    if (overlay) overlay.style.display = 'none';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePaymentNotice(); });
 
 let financialEvents = []; // current + all renewal-history amounts — see server comment on /api/records/financial-events
 

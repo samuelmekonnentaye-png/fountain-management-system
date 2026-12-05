@@ -164,6 +164,23 @@
                 object-fit: contain; page-break-inside: avoid;
             }
         }
+
+        /* ===== ወርሃዊ የክፍያ ማስታወሻ ===== */
+        .pay-notice-overlay { position: fixed; inset: 0; z-index: 10000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.45); padding: 16px; }
+        .pay-notice-box { position: relative; width: min(94vw, 540px); max-height: 92vh; overflow-y: auto; background: #fff; color: #1a202c; border-radius: 14px; padding: 26px 24px 20px; box-shadow: 0 18px 50px rgba(0,0,0,0.5); border-top: 5px solid #2b6cb0; font-size: 14px; line-height: 1.6; }
+        .pay-notice-close { position: absolute; top: 8px; right: 12px; width: 32px; height: 32px; border: none; border-radius: 50%; background: #edf2f7; color: #4a5568; font-size: 20px; line-height: 1; cursor: pointer; }
+        .pay-notice-close:hover { background: #e2e8f0; color: #1a202c; }
+        .pay-notice-box h3 { margin: 0 28px 10px 0; color: #2b6cb0; font-size: 17px; }
+        .pay-notice-methods { display: flex; gap: 10px; margin: 8px 0 6px; }
+        .pay-notice-method { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 8px; border: 2px solid #cbd5e0; border-radius: 10px; background: #f7fafc; color: #1a202c; font-weight: 700; font-size: 15px; cursor: pointer; }
+        .pay-notice-method img { max-height: 34px; max-width: 100px; }
+        .pay-notice-method.active { border-color: #2b6cb0; background: #ebf4ff; }
+        .pay-notice-detail { display: none; margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #ebf8ff; border: 1px dashed #63b3ed; }
+        .pay-notice-detail.show { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+        .pay-notice-detail strong { font-size: 17px; letter-spacing: 0.5px; }
+        .pay-notice-copy { border: none; border-radius: 8px; padding: 6px 12px; background: #2b6cb0; color: #fff; cursor: pointer; font-size: 13px; }
+        .pay-notice-foot { margin-top: 10px; }
+        @media print { #pay-notice { display: none !important; } }
     </style>
 </head>
 <body>
@@ -1268,6 +1285,29 @@
             </div>
 
             <div id="users-sec" class="page-section" style="display:none;">
+                <section class="form-section no-print" id="notice-admin-card" style="margin-bottom: 25px;">
+                    <h3><i class="fas fa-bullhorn"></i> ወርሃዊ የክፍያ ማስታወሻ</h3>
+                    <p style="font-size:12px; color:#a0aec0; margin:0 0 10px;">ሲበራ ለሁሉም ተጠቃሚዎች በመግቢያ እና በ refresh ጊዜ ይታያል፤ "×" ሲጫኑ ወደ ስራቸው ይመለሳሉ። ወሩ እና የመጨረሻው ቀን በየወሩ ራሱ ይሞላል።</p>
+                    <form id="notice-form" onsubmit="saveNoticeSettings(event)">
+                        <div class="form-group">
+                            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" id="notice-enabled" style="width:auto; margin:0;"> ማስታወሻውን ለሁሉም ተጠቃሚዎች አሳይ</label>
+                        </div>
+                        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                            <div class="form-group" style="flex:1; min-width:160px;"><label>የክፍያ መጠን (ብር)፡</label><input type="number" id="notice-amount" min="0" step="0.01" required></div>
+                            <div class="form-group" style="flex:2; min-width:220px;"><label>መጠኑ በፊደል፡</label><input type="text" id="notice-words" placeholder="አንድ ሺህ ብር ብቻ"></div>
+                            <div class="form-group" style="flex:1; min-width:160px;"><label>የመጨረሻ የክፍያ ቀን (የወሩ ስንተኛ ቀን፣ 1-30)፡</label><input type="number" id="notice-dueday" min="1" max="30" required></div>
+                        </div>
+                        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+                            <div class="form-group" style="flex:1; min-width:180px;"><label>ቴሌብር ስልክ ቁጥር፡</label><input type="text" id="notice-telebirr"></div>
+                            <div class="form-group" style="flex:1; min-width:180px;"><label>CBE ሂሳብ ቁጥር፡</label><input type="text" id="notice-cbe"></div>
+                            <div class="form-group" style="flex:1; min-width:180px;"><label>ደረሰኝ የሚላክበት ስልክ፡</label><input type="text" id="notice-receipt"></div>
+                        </div>
+                        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                            <button type="submit" class="btn-submit"><i class="fas fa-save"></i> አስቀምጥ</button>
+                            <button type="button" class="btn-submit" style="background:#4a5568;" onclick="previewPaymentNotice()"><i class="fas fa-eye"></i> ቅድመ-እይታ</button>
+                        </div>
+                    </form>
+                </section>
                 <section class="form-section no-print" style="margin-bottom: 25px;">
                     <h3><i class="fas fa-user-plus"></i> አዲስ ተጠቃሚ/ሰራተኛ መዝግብ</h3>
                     <form id="user-register-form" onsubmit="registerUser(event)">
@@ -1494,6 +1534,14 @@
                 <p id="sign-password-error" style="display:none; color:#feb2b2; background:rgba(229,62,62,0.15); border:1px solid rgba(229,62,62,0.4); border-radius:6px; padding:8px 10px; font-size:12.5px; margin:4px 0 10px;"></p>
                 <button type="submit" class="btn-submit" id="sign-password-submit-btn" style="width:100%;"><i class="fas fa-signature"></i> ፈርም (Sign)</button>
             </form>
+        </div>
+    </div>
+
+    <!-- ወርሃዊ የክፍያ ማስታወሻ (በ app.js ይሞላል) -->
+    <div id="pay-notice" class="pay-notice-overlay" onclick="if (event.target === this) closePaymentNotice()">
+        <div class="pay-notice-box" role="dialog" aria-modal="true" aria-labelledby="pay-notice-title">
+            <button type="button" class="pay-notice-close" onclick="closePaymentNotice()" title="ዝጋ" aria-label="ዝጋ">&times;</button>
+            <div id="pay-notice-body"></div>
         </div>
     </div>
 
