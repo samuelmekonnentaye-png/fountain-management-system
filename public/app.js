@@ -553,7 +553,7 @@ function renderTrashList() {
             <tr>
                 <td><strong>[${fleetEsc(item.category)}]</strong> ${fleetEsc(item.name)}</td>
                 <td>${Number(item.amount).toLocaleString(undefined, { minimumFractionDigits: 2 })} ብር</td>
-                <td>${item.dueDate}</td>
+                <td>${ethDateText(item.dueDate)}</td>
                 <td>${item.deletedAt ? new Date(item.deletedAt).toLocaleString() : ''}</td>
                 <td>
                     <button class="btn-submit" style="padding:4px 8px; font-size:12px; background: linear-gradient(135deg, #38a169 0%, #276749 100%);" onclick="restoreFromTrash('${item._id}')"><i class="fas fa-trash-restore"></i> መልስ (Restore)</button>
@@ -730,8 +730,8 @@ function renderAllData() {
             <tr>
                 ${incCat ? `<td><strong>[${fleetEsc(item.category)}]</strong> ${fleetEsc(item.name)}</td>` : `<td>${fleetEsc(item.name)}</td>`}
                 <td>${formattedAmount} ብር</td>
-                <td>${item.paymentDate}</td>
-                <td>${item.startDate} እስከ ${item.dueDate}</td>
+                <td>${ethDateText(item.paymentDate)}</td>
+                <td>${ethDateText(item.startDate)} እስከ ${ethDateText(item.dueDate)}</td>
                 <td style="${statusClass}">${statusText}</td>
                 <td class="no-print">
                     ${item.file ? `<button class="btn-submit" style="padding:4px 8px; font-size:12px;" onclick="previewImage('${item.file}')">እይታ</button>` : ''}
@@ -756,7 +756,7 @@ function renderAllData() {
                             ${reportIndex++}
                         </td>
                         <td>${fleetEsc(item.name)}</td>
-                        <td>${item.paymentDate}</td>
+                        <td>${ethDateText(item.paymentDate)}</td>
                         <td>${formattedAmount} ብር</td>
                         <td class="no-print">
                             <span class="row-actions">
@@ -848,11 +848,13 @@ function renderMonthlyExpenseChart() {
 
     // Build the last 6 calendar months (oldest to newest) as "YYYY-MM" keys,
     // pre-seeded at 0 so a month with no payments still shows up as a gap.
+    // የመጨረሻዎቹ 6 የኢትዮጵያ ወሮች (ጳጉሜን ተካቶ)
     let months = [];
-    let now = new Date();
-    for (let i = 5; i >= 0; i--) {
-        let d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        months.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: d.toLocaleDateString('am-ET', { month: 'short', year: '2-digit' }) });
+    let ep = isoToEthParts(dateToISO(new Date()));
+    let cy = ep.y, cm = ep.m;
+    for (let i = 0; i < 6; i++) {
+        months.unshift({ key: `${cy}-${String(cm).padStart(2, '0')}`, label: `${ETH_MONTHS[cm - 1]} ${String(cy).slice(-2)}` });
+        cm--; if (cm < 1) { cm = 13; cy--; }
     }
     let totals = Object.fromEntries(months.map(m => [m.key, 0]));
 
@@ -861,7 +863,8 @@ function renderMonthlyExpenseChart() {
     // must be counted there, not just the latest amount in the latest month.
     financialEvents.forEach(item => {
         if (item.category !== 'ክፍያ' || !item.paymentDate) return;
-        let key = item.paymentDate.slice(0, 7); // "YYYY-MM" out of "YYYY-MM-DD"
+        let pe = isoToEthParts(item.paymentDate);
+        let key = `${pe.y}-${String(pe.m).padStart(2, '0')}`; // የኢትዮጵያ ዓመት-ወር
         if (key in totals) totals[key] += Number(item.amount) || 0;
     });
 
@@ -1043,8 +1046,8 @@ function previewReceipt(id) {
 
     document.getElementById('rcpt-name').innerText = record.name;
     document.getElementById('rcpt-status').innerText = statusHtml;
-    document.getElementById('rcpt-paydate').innerText = record.paymentDate;
-    document.getElementById('rcpt-period').innerText = `${record.startDate} እስከ ${record.dueDate}`;
+    document.getElementById('rcpt-paydate').innerText = ethDateText(record.paymentDate);
+    document.getElementById('rcpt-period').innerText = `${ethDateText(record.startDate)} እስከ ${ethDateText(record.dueDate)}`;
     document.getElementById('rcpt-amount').innerText = Number(record.amount).toLocaleString(undefined, { minimumFractionDigits: 2 }) + ' ብር';
 
     let attachmentSection = document.getElementById('rcpt-attachment-section');
@@ -1866,9 +1869,9 @@ function buildExportRows(cat) {
             no: idx + 1,
             name: r.name || '',
             amount: Number(r.amount || 0),
-            paymentDate: r.paymentDate || '',
-            startDate: r.startDate || '',
-            dueDate: r.dueDate || '',
+            paymentDate: ethDateText(r.paymentDate),
+            startDate: ethDateText(r.startDate),
+            dueDate: ethDateText(r.dueDate),
             preparedBy: (r.preparedBy && r.preparedBy.fullName) || '',
             approvedBy: (r.approvedBy && r.approvedBy.fullName) || ''
         }));
@@ -2853,6 +2856,8 @@ function isoToEthText(iso) {
     const e = gregorianToEthiopian(p[0], p[1], p[2]);
     return `${e.d}/${e.m}/${e.y}`;
 }
+// ISO (ፈረንጅ) ቀንን እንደ ኢትዮጵያ ቀን ጽሑፍ (ቀን/ወር/ዓ.ም) ያሳያል፤ ባዶ ከሆነ ባዶ
+function ethDateText(iso) { return iso ? isoToEthText(iso) : ''; }
 function dateToISO(dt) {
     const mm = String(dt.getMonth() + 1).padStart(2, '0');
     const dd = String(dt.getDate()).padStart(2, '0');
@@ -3805,7 +3810,7 @@ function enhanceEthDateInput(input) {
         ySel.innerHTML = '';
         ySel.appendChild(option('', 'ዓ.ም'));
         const lim = limit();
-        let from = thisEthYear - 8, to = lim ? lim.y : thisEthYear + 2;
+        let from = thisEthYear - 8, to = lim ? lim.y : thisEthYear + 10;
         if (selected && selected < from) from = selected;
         if (selected && selected > to) to = selected;
         for (let y = to; y >= from; y--) ySel.appendChild(option(String(y), String(y)));
@@ -3882,7 +3887,7 @@ function applyNoFutureDates() {
 
 function initEthDatePickers() {
     applyNoFutureDates();
-    const sections = ['fleet-vehicles-sec', 'fleet-trips-sec', 'fleet-maintenance-sec', 'fleet-fuel-sec', 'fleet-report-sec', 'fleet-finance-sec', 'fleet-allowance-sec'];
+    const sections = ['payments-sec', 'contracts-sec', 'fleet-vehicles-sec', 'fleet-trips-sec', 'fleet-maintenance-sec', 'fleet-fuel-sec', 'fleet-report-sec', 'fleet-finance-sec', 'fleet-allowance-sec'];
     sections.forEach(id => {
         const sec = document.getElementById(id);
         if (sec) sec.querySelectorAll('input[type="date"]').forEach(enhanceEthDateInput);
