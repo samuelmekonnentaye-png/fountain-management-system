@@ -2892,6 +2892,66 @@ app.post('/api/backup/restore', requireAuth, async (req, res) => {
     }
 });
 
+// ===== ወርሃዊ የክፍያ ማስታወሻ (Admin ያበራል፤ ለሁሉም ተጠቃሚ ይታያል) =====
+const noticeSchema = new mongoose.Schema({
+    key: { type: String, default: 'payment', unique: true },
+    enabled: { type: Boolean, default: false },
+    amount: { type: Number, default: 1000 },
+    amountWords: { type: String, default: 'አንድ ሺህ ብር ብቻ' },
+    dueDay: { type: Number, default: 10 },              // የኢትዮጵያ ወር ውስጥ የመጨረሻ የክፍያ ቀን
+    telebirrNumber: { type: String, default: '0904290022' },
+    cbeAccount: { type: String, default: '1000644916734' },
+    receiptPhone: { type: String, default: '0904290022' },
+    updatedAt: { type: Date, default: Date.now }
+});
+const SystemNotice = mongoose.model('SystemNotice', noticeSchema);
+const NOTICE_PUBLIC_FIELDS = 'enabled amount amountWords dueDay telebirrNumber cbeAccount receiptPhone';
+
+app.get('/api/notice', requireAuth, async (req, res) => {
+    try {
+        let n = await SystemNotice.findOne({ key: 'payment' }).select(NOTICE_PUBLIC_FIELDS).lean();
+        if (!n) {
+            await SystemNotice.updateOne({ key: 'payment' }, { $setOnInsert: { key: 'payment' } }, { upsert: true });
+            n = await SystemNotice.findOne({ key: 'payment' }).select(NOTICE_PUBLIC_FIELDS).lean();
+        }
+        res.json(n);
+    } catch (err) {
+        logError('Notice fetch error:', err);
+        res.status(500).json({ error: 'ማስታወሻውን ማምጣት አልተቻለም' });
+    }
+});
+
+app.put('/api/notice', requireAdmin, async (req, res) => {
+    try {
+        const b = req.body || {};
+        const amount = toNum(b.amount, NaN);
+        const dueDay = Math.round(toNum(b.dueDay, NaN));
+        if (!Number.isFinite(amount) || amount < 0 || amount > 100000000) {
+            return res.status(400).json({ error: 'የክፍያ መጠን ልክ አይደለም' });
+        }
+        if (!Number.isFinite(dueDay) || dueDay < 1 || dueDay > 30) {
+            return res.status(400).json({ error: 'የመጨረሻ ቀን ከ1 እስከ 30 መሆን አለበት' });
+        }
+        const clean = (v, max) => String(v === undefined || v === null ? '' : v).trim().slice(0, max);
+        const update = {
+            enabled: b.enabled === true || b.enabled === 'true',
+            amount,
+            amountWords: clean(b.amountWords, 120),
+            dueDay,
+            telebirrNumber: clean(b.telebirrNumber, 40),
+            cbeAccount: clean(b.cbeAccount, 40),
+            receiptPhone: clean(b.receiptPhone, 40),
+            updatedAt: new Date()
+        };
+        await SystemNotice.updateOne({ key: 'payment' }, { $set: update, $setOnInsert: { key: 'payment' } }, { upsert: true });
+        const n = await SystemNotice.findOne({ key: 'payment' }).select(NOTICE_PUBLIC_FIELDS).lean();
+        res.json({ message: 'ተቀምጧል', notice: n });
+    } catch (err) {
+        logError('Notice save error:', err);
+        res.status(500).json({ error: 'ማስቀመጥ አልተቻለም' });
+    }
+});
+
 // Catches multer errors (file too large, wrong file type) so they return a
 // clean Amharic message instead of a raw stack trace / hung request.
 app.use((err, req, res, next) => {
