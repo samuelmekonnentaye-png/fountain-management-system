@@ -2207,7 +2207,6 @@ function readAllowanceBody(body, userDoc) {
     const fromDate = isoDateOrNull(body.fromDate), toDate = isoDateOrNull(body.toDate);
     if (!fromDate || !toDate) return { error: 'የመስክ ስራው የሚፈጀውን ጊዜ (ከ - እስከ) ያስገቡ' };
     if (toDate < fromDate) return { error: '"እስከ" ቀን ከ"ከ" ቀን ያንሳል' };
-    { const fe = futureDateError('የአበል ጥያቄ ቀን', body.requestDate) || futureDateError('የ"ከ" ቀን', fromDate) || futureDateError('የ"እስከ" ቀን', toDate); if (fe) return { error: fe }; }
     const destination = String(body.destination || '').trim();
     if (!destination) return { error: 'የሚሄዱበትን ቦታ ያስገቡ' };
     const nums = {};
