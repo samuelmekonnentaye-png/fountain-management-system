@@ -3878,8 +3878,8 @@ function enhanceEthDateInput(input) {
 }
 
 // ወደ ፊት ቀን መመዝገብ አይቻልም (ወደ ኋላ ይቻላል)። የዛሬን ቀን እንደ ከፍተኛ (max) ያደርጋል።
-// ለገደቡ የተመረጡት የመመዝገቢያ ቀኖች ብቻ ናቸው፤ የማብቂያ/የሚቀጥለው አገልግሎት/የሰነድ ማብቂያ ቀኖች ወደ ፊት ሊሆኑ ይችላሉ።
-const NO_FUTURE_DATE_IDS = ['pay-item-paydate', 'con-item-paydate', 'trip-date', 'maint-date', 'fuel-date', 'alw-date', 'alw-from', 'alw-to'];
+// ለገደቡ የተመረጡት የመመዝገቢያ ቀኖች ብቻ ናቸው (አበል ወደ ፊትም ወደ ኋላም ይመዘገባል)፤ የማብቂያ/የሚቀጥለው አገልግሎት/የሰነድ ማብቂያ ቀኖች ወደ ፊት ሊሆኑ ይችላሉ።
+const NO_FUTURE_DATE_IDS = ['pay-item-paydate', 'con-item-paydate', 'trip-date', 'maint-date', 'fuel-date'];
 function applyNoFutureDates() {
     const today = dateToISO(new Date());
     NO_FUTURE_DATE_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.max = today; });
