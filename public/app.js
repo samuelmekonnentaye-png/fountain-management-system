@@ -122,8 +122,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 // ===== ወርሃዊ የክፍያ ማስታወሻ =====
-// ሎጎ ሲደርስ እዚህ የምስል አድራሻ ይጨመራል (ለምሳሌ 'images/cbe.png')፤ ባዶ ከሆነ ጽሑፍ ይታያል።
-const PAY_NOTICE_LOGOS = { cbe: '', telebirr: '' };
+// ሎጎዎቹ በ public/images ውስጥ ናቸው፤ አድራሻው ባዶ ከሆነ በጽሑፍ ይታያል።
+const PAY_NOTICE_LOGOS = { cbe: 'images/cbe.png', telebirr: 'images/telebirr.png' };
 let payNotice = null;
 
 async function loadPaymentNotice() {
